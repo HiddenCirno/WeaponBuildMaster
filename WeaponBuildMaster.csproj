@@ -1,59 +1,80 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<TargetFramework>netstandard2.1</TargetFramework>
-		<Nullable>enable</Nullable>
-		<OutDir>I:\TKF\BepInEx\plugins\WeaponBuildMaster</OutDir>
-		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-	</PropertyGroup>
+  <!--
+    Weapon Build Master (塔科夫改枪王) → SPT 5.0 (BepInEx 6 / Unity IL2CPP)
 
-	<ItemGroup>
-		<Reference Include="Comfort">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="Fika.Core">
-			<HintPath>I:\TKF\BepInEx\plugins\Fika\Fika.Core.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="I:\TKF\BepInEx\core\0Harmony.dll">
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="I:\TKF\BepInEx\core\BepInEx.dll">
-			<Private>False</Private>
-		</Reference>
+    功能：在改枪界面（EditBuildScreen）注入「导出 / 导入」两个按钮，
+          把当前武器树编码成一段可分享的改枪码（自定义二进制格式 + Base64）。
 
-		<Reference Include="I:\TKF\BepInEx\plugins\spt\*.dll">
-			<Private>False</Private>
-		</Reference>
+    ── 依赖核查结论（移植前逐项对照过 5.0 的 interop）──────────────
+      EFT.UI.EditBuildScreen                                            ✓
+      EditBuildScreen.Show(Item, Item, InventoryController, IEftSession) ✓ 存在（private）
+      _saveAsBuildButton / _openBuildButton / _profile                  ✓ 均已生成为【公开属性】
+      OpenBuild(WeaponBuild)                                            ✓ OpenBuild_Private_Void_WeaponBuild_0
+      WeaponBuild(MongoID, string, string, Item, bool)                  ✓ 与原版完全一致
+      Slot.AddWithoutRestrictions(Item)                                 ✓
+      MongoID ↔ string 隐式转换                                          ✓ 双向都在
+      ItemFactory.CreateItem(string, string, UnparsedData)              ⚠ 签名变了，见下
 
-		<Reference Include="I:\TKF\EscapeFromTarkov_Data\Managed\UnityEngine*.dll">
-			<Private>False</Private>
-		</Reference>
+    ── 与原版的关键差异 ────────────────────────────────────────────
+      1. BaseUnityPlugin/Awake → BasePlugin/Load；Logger → Log
+      2. ModulePatch(SPT.Reflection.Patching) → 原生 HarmonyX
+      3. 删除无用的 Fika.Core 引用（5.0 无此插件）
+      4. **三处 `is` 向下转型 → TryCast<T>()**（IL2CPP 下 `is` 恒 false，会静默失效）
+      5. 泛型 Unity 调用 → 非泛型重载（Instantiate/GetComponent/AddComponent/...）
+      6. 私有字段反射 → 直接用 interop 生成的公开属性
+      7. 通知 API 单参重载已不存在，改走完整签名
+      8. CreateItem 第一个参数 MongoID → string；第三参数经反汇编确认为引用类型，
+         走 Il2CppObjectBaseToPtr（null 安全），故仍可传 null
+  -->
 
-		<Reference Include="I:\TKF\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll">
-			<Private>False</Private>
-		</Reference>
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>WeaponBuildMaster</AssemblyName>
+    <RootNamespace>WeaponBuildMaster</RootNamespace>
+    <Version>5.0.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0436;CS0108;CS0114</NoWarn>
+    <OutDir>I:\build\BepInEx\plugins\WeaponBuildMaster</OutDir>
+  </PropertyGroup>
 
-		<Reference Include="Newtonsoft.Json">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
+  <PropertyGroup>
+    <GameDir>I:\build</GameDir>
+    <BepInExCore>$(GameDir)\BepInEx\core</BepInExCore>
+    <InteropDir>$(GameDir)\BepInEx\interop</InteropDir>
+  </PropertyGroup>
 
-		<Reference Include="Sirenix.Serialization">
-		  <HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
-		  <Private>False</Private>
-		</Reference>
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(BepInExCore)\BepInEx.Core.dll</HintPath><Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(BepInExCore)\BepInEx.Unity.IL2CPP.dll</HintPath><Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCore)\0Harmony.dll</HintPath><Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(BepInExCore)\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>$(BepInExCore)\Il2CppInterop.Common.dll</HintPath><Private>false</Private>
+    </Reference>
+  </ItemGroup>
 
-		<Reference Include="Unity.TextMeshPro">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Unity.TextMeshPro.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-	</ItemGroup>
-	<ItemGroup>
-		<None Update="locales\*.json">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
+  <!-- 游戏代理程序集（含 Assembly-CSharp / UnityEngine.UI / TextMeshPro / Newtonsoft.Json） -->
+  <ItemGroup>
+    <Reference Include="$(InteropDir)\*.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- 本地化文件随插件一起部署 -->
+  <ItemGroup>
+    <None Update="locales\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

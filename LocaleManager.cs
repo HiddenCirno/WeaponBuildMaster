@@ -1,6 +1,6 @@
 ﻿using BepInEx.Configuration;
-using Newtonsoft.Json;
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -30,7 +30,8 @@ namespace WeaponBuildMaster
                 try
                 {
                     string json = File.ReadAllText(file);
-                    LocaleData data = JsonConvert.DeserializeObject<LocaleData>(json);
+                    // 见 LocaleData.cs 的说明：改用 System.Text.Json
+                    LocaleData data = JsonSerializer.Deserialize<LocaleData>(json);
 
                     if (data != null && !string.IsNullOrEmpty(data.Language) && data.Translate != null)
                     {

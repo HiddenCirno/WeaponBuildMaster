@@ -139,13 +139,28 @@ namespace WeaponBuildMaster
             return rawTree;
         }
         //提示器封装
+        //
+        // ⚠ 5.0 的 NotificationManager 已经**没有单参重载**了，只剩：
+        //     DisplayMessageNotification(string, ENotificationDurationType,
+        //                                ENotificationIconType, Nullable<Color>, bool)
+        //     DisplayWarningNotification(string, ENotificationDurationType)
+        //   原版那种 `DisplayWarningNotification(message)` 直接编译不过。
+        //
+        // ⚠ 第 4 个参数是 `Il2CppSystem.Nullable<Color>` —— 它**是引用类型**，
+        //   传 `null` 能编译，但 marshaling 会走 ToPtrNotNull 抛 NRE。
+        //   必须给一个真实实例（ECC 工程踩过的原坑）。
         public static void ShowMessage(string message)
         {
-            NotificationManager.DisplayMessageNotification(message);
+            NotificationManager.DisplayMessageNotification(
+                message,
+                ENotificationDurationType.Default,
+                ENotificationIconType.Default,
+                new Il2CppSystem.Nullable<UnityEngine.Color>(),
+                true);
         }
         public static void ShowErrorMessage(string message)
         {
-            NotificationManager.DisplayWarningNotification(message);
+            NotificationManager.DisplayWarningNotification(message, ENotificationDurationType.Default);
         }
     }
 }

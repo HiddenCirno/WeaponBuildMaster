@@ -9,6 +9,7 @@ namespace EFTBallisticCalculator
     {
         public const string GUID = "hiddenhiragi.projectspark.weaponbuildmaster";
         public const string NAME = "Weapon Build Master";
-        public const string VERSION = "1.2.0";
+        // SPT 5.0 移植版
+        public const string VERSION = "5.0.0";
     }
 }
